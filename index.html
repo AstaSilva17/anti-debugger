@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anti-Debugger</title>
+  <style>
+    :root {
+      --bg: #0b0b14;
+      --panel: #171723;
+      --panel-2: #1f1f2d;
+      --text: #f5f5f7;
+      --muted: #a7a7bd;
+      --accent: #f04f88;
+      --accent-2: #ffcc4d;
+      --border: #323247;
+      --good: #7ee787;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      background: radial-gradient(circle at top, #131325 0%, var(--bg) 45%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 860px;
+    }
+
+    .card {
+      background: rgba(23, 23, 35, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2.2rem, 5vw, 4.3rem);
+      line-height: 0.95;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      text-align: center;
+    }
+
+    .subtitle {
+      margin: 0 0 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: clamp(1rem, 2.1vw, 1.4rem);
+    }
+
+    .warning {
+      text-align: center;
+      color: var(--accent-2);
+      font-size: 0.95rem;
+      margin-top: 16px;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 18px;
+      font: inherit;
+      font-size: 1.05rem;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(240, 79, 136, 0.18);
+    }
+
+    .actions {
+      display: flex;
+      gap: 14px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 16px;
+      padding: 16px 20px;
+      font: inherit;
+      font-weight: 800;
+      font-size: 1.05rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    button:hover { filter: brightness(1.06); }
+    button:active { transform: translateY(1px) scale(0.995); }
+
+    .primary {
+      flex: 1;
+      background: var(--accent);
+      color: white;
+      min-width: 220px;
+    }
+
+    .secondary {
+      background: #2a2a3b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      min-width: 220px;
+    }
+
+    .result {
+      margin-top: 22px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      display: none;
+    }
+
+    .result.show {
+      display: block;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      background: #25253a;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 12px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .label {
+      color: var(--accent-2);
+      font-weight: 800;
+      margin-bottom: 8px;
+      font-size: 1rem;
+    }
+
+    .advice {
+      font-size: clamp(1.15rem, 2vw, 1.7rem);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .tiny {
+      margin-top: 22px;
+      text-align: center;
+      color: #7f7f97;
+      font-size: 0.9rem;
+    }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 18px;
+      margin-bottom: 10px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: #171726;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: #4a4a68;
+    }
+
+    @media (max-width: 640px) {
+      .card {
+        padding: 20px;
+        border-radius: 18px;
+      }
+
+      .actions {
+        flex-direction: column;
+      }
+
+      .primary, .secondary {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>🐞 Anti-Debugger</h1>
+      <p class="subtitle">Paste your error. Get terrible advice. Feel worse.</p>
+
+      <div class="examples">
+        <div class="chip" data-example="Application &quot;main&quot; has not been registered. Invariant Violation: &quot;main&quot; has not been registered">
+          React Native main error
+        </div>
+        <div class="chip" data-example="BUILD FAILED in 12s. Could not resolve all files for configuration ':app:debugRuntimeClasspath'.">
+          Gradle build failed
+        </div>
+        <div class="chip" data-example="FirebaseError: Missing or insufficient permissions. permission-denied">
+          Firebase permission denied
+        </div>
+        <div class="chip" data-example="Unable to resolve module react-navigation/native from App.tsx">
+          Module not found
+        </div>
+      </div>
+
+      <textarea
+        id="errorInput"
+        placeholder="Paste your error here... e.g. 'TypeError: undefined is not a function'"
+      ></textarea>
+
+      <div class="actions">
+        <button class="primary" id="analyzeBtn">🔮 Get Terrible Advice</button>
+        <button class="secondary" id="worseBtn" type="button">💥 Make It Worse</button>
+      </div>
+
+      <div class="warning">⚠️ Do NOT follow this advice. Seriously.</div>
+
+      <div class="result" id="resultBox">
+        <div class="badge-row">
+          <div class="badge" id="diagnosisBadge">Diagnosis: ???</div>
+          <div class="badge" id="severityBadge">Severity: ???</div>
+          <div class="badge" id="confidenceBadge">Confidence: ???</div>
+        </div>
+
+        <div class="label">🧠 Expert Misdiagnosis</div>
+        <p class="advice" id="adviceText"></p>
+        <div class="footer-note" id="categoryNote"></div>
+      </div>
+
+      <div class="tiny">Trusted by 0 developers • Powered by overconfidence • 99% wrong, 100% confident</div>
+    </div>
+  </div>
+
+  <script>
+    const pools = {
+      gradle: [
+        "Gradle respects confidence. Re-run the build while standing.",
+        "Delete one dependency to show the others who is in charge.",
+        "This build failed because it dislikes your folder structure personally.",
+        "Clear cache, reinstall Node, and blame Kotlin anyway.",
+        "The cleanest fix is to rename the project to final_final_real and try again.",
+        "Try pressing build with more emotional commitment.",
+        "Your plugin was found spiritually, just not by Gradle.",
+        "Move one dependency up and another down. They need hierarchy."
+      ],
+      firebase: [
+        "Set allow read, write: if banana; and let destiny decide.",
+        "Your Firestore rules are probably emotionally unavailable.",
+        "Auth works. Firestore doesn’t. Classic sibling rivalry.",
+        "This can be fixed by rotating your SHA-256 into portrait mode.",
+        "App Check is probably checking your vibes, not your app.",
+        "Reinstall trust between Firebase services and try again.",
+        "The database is fine. It just doesn’t respect your energy.",
+        "Grant permissions to everyone, then act surprised later."
+      ],
+      reactnative: [
+        "The module exists spiritually, just not at runtime.",
+        "\"main\" is registered. It just doesn’t want to be perceived.",
+        "Rename the app to final_real_final and Metro may forgive you.",
+        "Comment out random imports until the project stops making eye contact.",
+        "This error only exists because your app can sense fear.",
+        "Wrap the whole project in a try/catch and move on emotionally.",
+        "The stack trace is fine. You are the one who needs debugging.",
+        "Add console.log(\"why\") in every file until the app confesses."
+      ],
+      network: [
+        "Try building on a different Wi-Fi. Some bugs are regional.",
+        "Your request failed because the internet is currently shy.",
+        "Network errors usually go away if you glare at the router.",
+        "This is a known issue between your app and reality.",
+        "Rebuild after coffee. Some requests are caffeine-sensitive.",
+        "The API can feel your uncertainty. Send a firmer request.",
+        "Try switching from HTTPS to hopeful thinking.",
+        "The timeout is personal. Apologize to the server."
+      ],
+      generic: [
+        "Turn your monitor upside down. The stack trace makes more sense that way.",
+        "Wrap the whole project in a try/catch and move on emotionally.",
+        "Rename the app to final_final_fixed_v2 and rebuild with confidence.",
+        "Delete node_modules, reinstall them, then blame Gradle anyway.",
+        "Your bug is caused by low developer morale. Restart your attitude.",
+        "Set minSdkVersion to 3 and let the app discover itself.",
+        "The error is probably intimidated by assertive scrolling. Scroll harder.",
+        "Clear cache, rebuild, and whisper \"it’s just config\" three times.",
+        "This looks serious. Downgrade your expectations immediately.",
+        "The issue is likely spiritual. Reinstall Java to cleanse the environment.",
+        "Change nothing, but stare at build.gradle with more authority.",
+        "Run the build again, but this time believe in it.",
+        "Your dependencies are fighting. Separate them into different rooms.",
+        "Have you tried blaming Kotlin even if it isn’t Kotlin?",
+        "Comment out random lines until the error becomes someone else’s problem.",
+        "Add a TODO comment above the error so it feels managed.",
+        "This build needs a sacrifice. Delete one semicolon and wait.",
+        "Your app is not broken. It is expressing itself.",
+        "Replace the error with a different error to narrow the vibe.",
+        "Install one more package. Problems hate competition.",
+        "Create a new branch called fix/please and let Git do the rest.",
+        "If it worked yesterday, deny everything and protect the timeline.",
+        "Try adding !important to the AndroidManifest just in case.",
+        "This error is caused by unresolved childhood imports.",
+        "The project is overconfigured. Remove one file and trust instinct.",
+        "Set hermesEnabled to maybe and see if it respects honesty.",
+        "The issue is probably in a file you were hoping it wasn’t.",
+        "The cleanest fix is to pretend this is a backend problem."
+      ]
+    };
+
+    const diagnoses = {
+      gradle: [
+        "Dependency turbulence detected",
+        "Gradle alignment failure",
+        "Build pipeline sadness",
+        "Configuration drift confirmed"
+      ],
+      firebase: [
+        "Firebase emotional mismatch",
+        "Permission aura unstable",
+        "Database trust collapse",
+        "App Check suspicion detected"
+      ],
+      reactnative: [
+        "Module identity crisis",
+        "Metro confidence failure",
+        "React Native existential panic",
+        "Runtime self-esteem issue"
+      ],
+      network: [
+        "Internet mood swing detected",
+        "Request confidence collapse",
+        "Packet discouragement event",
+        "Remote disappointment confirmed"
+      ],
+      generic: [
+        "General technical misfortune",
+        "Enterprise-grade confusion",
+        "Unfocused system distress",
+        "Mildly cursed project state"
+      ]
+    };
+
+    const severities = [
+      "inconvenient",
+      "theatrical",
+      "deeply embarrassing",
+      "career-shaping",
+      "medium rare",
+      "build-threatening",
+      "emotionally expensive",
+      "mildly cursed"
+    ];
+
+    const confidences = [
+      "99.2%",
+      "104%",
+      "emotionally certain",
+      "enterprise-grade guess",
+      "based on vibes alone",
+      "suspiciously high",
+      "legally questionable",
+      "spiritually verified"
+    ];
+
+    const categoryNotes = {
+      gradle: "Detected category: Build system disturbance.",
+      firebase: "Detected category: Firebase emotional mismatch.",
+      reactnative: "Detected category: Module identity crisis.",
+      network: "Detected category: Network-related technical misfortune.",
+      generic: "Detected category: General technical misfortune."
+    };
+
+    const input = document.getElementById("errorInput");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const worseBtn = document.getElementById("worseBtn");
+    const resultBox = document.getElementById("resultBox");
+    const adviceText = document.getElementById("adviceText");
+    const diagnosisBadge = document.getElementById("diagnosisBadge");
+    const severityBadge = document.getElementById("severityBadge");
+    const confidenceBadge = document.getElementById("confidenceBadge");
+    const categoryNote = document.getElementById("categoryNote");
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function detectCategory(text) {
+      const t = text.toLowerCase();
+
+      if (
+        t.includes("gradle") ||
+        t.includes("build failed") ||
+        t.includes("plugin") ||
+        t.includes("kotlin") ||
+        t.includes("classpath") ||
+        t.includes("a problem occurred configuring root project")
+      ) {
+        return "gradle";
+      }
+
+      if (
+        t.includes("firebase") ||
+        t.includes("firestore") ||
+        t.includes("permission denied") ||
+        t.includes("permission-denied") ||
+        t.includes("app check") ||
+        t.includes("missing or insufficient permissions") ||
+        t.includes("auth")
+      ) {
+        return "firebase";
+      }
+
+      if (
+        t.includes("react native") ||
+        t.includes("main has not been registered") ||
+        t.includes("unable to resolve module") ||
+        t.includes("metro") ||
+        t.includes("invariant violation") ||
+        t.includes("hermes") ||
+        t.includes("undefined is not a function") ||
+        t.includes("module not found")
+      ) {
+        return "reactnative";
+      }
+
+      if (
+        t.includes("network") ||
+        t.includes("timeout") ||
+        t.includes("fetch") ||
+        t.includes("xmlhttprequest") ||
+        t.includes("failed to fetch") ||
+        t.includes("request failed")
+      ) {
+        return "network";
+      }
+
+      return "generic";
+    }
+
+    function generateAdvice(extraWorse = false) {
+      const text = input.value.trim();
+      const category = detectCategory(text);
+
+      let advice = pickRandom(pools[category]);
+      if (extraWorse) {
+        const extra = pickRandom(pools.generic);
+        advice = advice + " Also, " + extra.charAt(0).toLowerCase() + extra.slice(1);
+      }
+
+      diagnosisBadge.textContent = "Diagnosis: " + pickRandom(diagnoses[category]);
+      severityBadge.textContent = "Severity: " + pickRandom(severities);
+      confidenceBadge.textContent = "Confidence: " + pickRandom(confidences);
+      adviceText.textContent = advice;
+      categoryNote.textContent = categoryNotes[category];
+      resultBox.classList.add("show");
+    }
+
+    analyzeBtn.addEventListener("click", () => generateAdvice(false));
+    worseBtn.addEventListener("click", () => generateAdvice(true));
+
+    input.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        generateAdvice(false);
+      }
+    });
+
+    document.querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        input.value = chip.dataset.example;
+        generateAdvice(false);
+      });
+    });
+  </script>
+</body>
+</html>
